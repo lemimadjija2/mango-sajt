@@ -9,24 +9,19 @@ const smooth = (p, a, b) => { const t = clamp((p - a) / (b - a), 0, 1); return t
 const ROOT = new URL(document.documentElement.dataset.root, location.href).href, PAGE = document.documentElement.dataset.page;
 
 /* full addresses, so pictures further down still load after the language switch changes the page address */
-$$('img').forEach(i => i.setAttribute('src', i.src)); $('link[rel=icon]').href = ROOT + 'assets/mark.svg';
+$$('img[loading=lazy]').forEach(i => i.setAttribute('src', i.src)); $('link[rel=icon]').href = ROOT + 'assets/mark.svg';
 
 /* ---------- words ---------- */
 const WORDS = window.MANGO_WORDS, held = $('#held'), reply = $('#reply');
 let T = WORDS[PAGE], replyKey = null;
-/* seeded, so the arrangement is the same on every visit */
-function rng(seed){ let s = seed >>> 0; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; }
-function split(el, text, seed){
-  const r = rng(seed * 7919 + 17), words = text.split(' ');
+function split(el, text){
+  const words = text.split(' ');
   el.textContent = ''; el.classList.toggle('long', text.length > 70); /* a long line gets a slightly smaller size */
   const full = document.createElement('span'); full.className = 'sr'; full.textContent = text;
   const vis = document.createElement('span'); vis.setAttribute('aria-hidden', 'true');
   words.forEach((w, i) => {
     const s = document.createElement('span'); s.className = 'w'; s.textContent = w;
     s.style.setProperty('--th', (i / words.length * .62).toFixed(3));
-    s.style.setProperty('--jx', (r() * 90 - 45).toFixed(0) + 'px');
-    s.style.setProperty('--jy', (r() * -70 - 10).toFixed(0) + 'px');
-    s.style.setProperty('--jr', (r() * 16 - 8).toFixed(1) + 'deg');
     s.style.setProperty('--sx', (i % 2 ? 46 : -46) + 'px');
     vis.append(s, /\.$/.test(w) && i < words.length - 1 ? document.createElement('br') : ' ');
   });
@@ -36,7 +31,7 @@ function setLang(l, save){
   T = WORDS[l];
   document.documentElement.lang = l === 'sr' ? 'sr-Latn' : 'en';
   document.title = T.title; $('meta[name=description]').content = T.desc;
-  $$('[data-i]').forEach((e, n) => { const t = T[e.dataset.i]; 'split' in e.dataset ? split(e, t, n) : e.textContent = t; });
+  $$('[data-i]').forEach(e => { const t = T[e.dataset.i]; 'split' in e.dataset ? split(e, t) : e.textContent = t; });
   $$('[data-ia]').forEach(e => e.setAttribute('aria-label', T[e.dataset.ia]));
   $$('[data-ip]').forEach(e => { e.placeholder = T[e.dataset.ip]; });
   $$('[data-ialt]').forEach(e => { e.alt = T[e.dataset.ialt]; });
@@ -96,7 +91,7 @@ const store = (() => {
 })();
 class Glass {
   constructor(box){
-    this.box = box; this.cv = $('canvas', box); this.ctx = this.cv.getContext('2d'); this.want = -1; this.drawn = -1; this.way = 1; this.state = null; store.views.add(this);
+    this.box = box; this.cv = $('canvas', box); this.img = $('img', box); this.ctx = this.cv.getContext('2d'); this.want = -1; this.drawn = -1; this.way = 1; this.state = null; store.views.add(this);
     new ResizeObserver(() => { const s = Math.min(SEQ.rest, Math.round(this.cv.clientWidth * Math.min(devicePixelRatio || 1, 3))); if (s && s !== this.cv.width) { this.cv.width = this.cv.height = s; this.redraw(); } }).observe(this.cv);
   }
   /* pos: 0 to 1 through the frames. a / b: how much of the sharp opening and closing picture to show */
@@ -104,7 +99,7 @@ class Glass {
   arrived(i){ if (this.state && i !== this.drawn && Math.abs(i - this.want) < Math.abs(this.drawn - this.want)) this.redraw(); }
   redraw(){
     if (!this.state || !this.cv.width) return;
-    const [pos, a, b] = this.state, {ctx, cv} = this, W = cv.width, put = (im, o) => { ctx.globalAlpha = o; ctx.drawImage(im, 0, 0, W, W); };
+    const [pos, a, b] = this.state, {ctx, cv} = this, W = cv.width, put = (im, o) => { ctx.globalAlpha = o; ctx.drawImage(im, 0, 0, W, W); if (this.img) { this.img.style.opacity = 0; this.img = null; } }; /* the canvas takes over from the plain picture */
     const i = Math.round(pos * (store.n - 1)); if (i !== this.want) { this.way = i > this.want ? 1 : -1; this.want = i; }
     const A = store.first && a > .004 ? a : 0, B = store.last && b > .004 ? b : 0, f = store.failed ? null : store.pick(i, this.way);
     if (!f && !A && !B) { if (store.failed && store.last) { ctx.clearRect(0, 0, W, W); put(store.last, 1); } return; }
@@ -118,7 +113,7 @@ class Glass {
 const scrub = $('#scrub'), stage = $('#stage'), ring = $('.ring'), cue = $('#cue'), nav = $('.nav'), heroBox = $('#heroGlass'), heroGlass = new Glass(heroBox);
 const bands = $$('.band').map(el => ({el, a: +el.dataset.a, b: +el.dataset.b, op: -1, k: -1}));
 const CLOSED = .84; /* the fruit is whole here; the rest of the scroll belongs to the last words */
-let target = 0, shown = 0, rafId = null, lastTick = 0, onScreen = true, loadK = 0, lastG = -1;
+let target = 0, shown = 0, rafId = null, lastTick = 0, onScreen = true, lastG = -1;
 const heroProgress = () => clamp((scrollY - scrub.offsetTop) / (scrub.offsetHeight - stage.offsetHeight), 0, 1);
 function drawHero(p){
   if (store.failed) heroGlass.show(0, 1 - smooth(p, .3, .7), smooth(p, .3, .7));
@@ -129,8 +124,7 @@ function updateCaptions(p){
   bands.forEach((b, i) => {
     const f = Math.min(.02, (b.b - b.a) / 3), last = i === bands.length - 1;
     const op = (i ? smooth(p, b.a, b.a + f) : 1) * (last ? 1 : 1 - smooth(p, b.b - f, b.b));
-    let k = clamp((p - b.a) / Math.min(.03, (b.b - b.a) * .35), 0, 1);
-    if (!i) k = Math.max(k, loadK);
+    const k = i ? clamp((p - b.a) / Math.min(.03, (b.b - b.a) * .35), 0, 1) : 1; /* the opening words are there from the start */
     if (Math.abs(op - b.op) > .004 || (op !== b.op && (op === 0 || op === 1))) { b.op = op; b.el.style.opacity = op; b.el.style.visibility = op ? 'visible' : 'hidden'; }
     if (Math.abs(k - b.k) > .008 || (k !== b.k && (k === 0 || k === 1))) { b.k = k; b.el.style.setProperty('--k', k.toFixed(3)); }
   });
@@ -150,13 +144,9 @@ store.progress.add(() => {
   if (store.failed || store.loaded >= store.n / 4) cue.classList.add('ready');
   if (store.failed && scrubOn) drawHero(shown);
 });
-let heroStarted = false, scrubOn = false;
+let scrubOn = false;
 function enableScrub(){
   if (scrubOn) return; scrubOn = true; store.start();
-  if (!heroStarted) {
-    heroStarted = true; const t0 = performance.now() + 250;
-    (function ramp(now){ loadK = clamp((now - t0) / 1500, 0, 1); loadK = 1 - Math.pow(1 - loadK, 2); updateCaptions(shown); if (loadK < 1) requestAnimationFrame(ramp); })(performance.now());
-  }
   addEventListener('scroll', onScroll, {passive: true}); bands.forEach(b => { b.op = -1; b.k = -1; });
   shown = target = heroProgress(); updateCaptions(shown); drawHero(shown);
 }
