@@ -1,8 +1,6 @@
 /* ---------- FORM ----------
-   Paste your form address between the quotes, for example 'https://formspree.io/f/abcdwxyz', and messages start sending.
-   It must accept a normal form POST and answer with JSON (Formspree does). While empty, visitors are told to call instead. */
-const FORM_ENDPOINT = '';
-
+   Messages go to this Make.com webhook, and from there to the Google Sheet. If it is ever emptied, visitors are told to call instead. */
+const FORM_ENDPOINT = 'https://hook.eu1.make.com/h2n5nwapc5ld6w1x6hh109amt069trsr';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const smooth = (p, a, b) => { const t = clamp((p - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -218,16 +216,25 @@ const problem = f => {
 };
 const check = f => { const k = problem(f), e = $('#' + f.getAttribute('aria-describedby')); e.dataset.key = k; e.textContent = k ? T[k] : ''; f.setAttribute('aria-invalid', !!k); return !k; };
 [fName, fContact].forEach(f => { f.addEventListener('blur', () => { if (f.value.trim()) check(f); }); f.addEventListener('input', () => { if (f.getAttribute('aria-invalid') === 'true') check(f); }); });
+/* every answer, one column each and always present; the choices are in Serbian whichever language the visitor used */
+const answers = () => {
+  const d = new FormData(form), sr = WORDS.sr;
+  return new URLSearchParams({
+    date: new Date().toLocaleString('sv-SE', {timeZone: 'Europe/Belgrade'}),
+    name: d.get('name').trim(), contact: d.get('contact').trim(),
+    need: $$('input[name=need]:checked', form).map(i => sr[i.nextElementSibling.dataset.i]).join(', '),
+    call: d.has('call') ? 'Da' : 'Ne', message: d.get('message').trim(), language: T === sr ? 'sr' : 'en'
+  });
+};
 form.addEventListener('submit', async e => {
   e.preventDefault();
   const wrong = [fName, fContact].filter(f => !check(f)); if (wrong.length) { reply.hidden = true; replyKey = null; return wrong[0].focus(); }
   if (!FORM_ENDPOINT) replyKey = 'notReady';
+  else if (form.elements._gotcha.value) replyKey = 'sent'; /* only robots fill the hidden field, so nothing is sent */
   else {
     const btn = $('button[type=submit]', form); btn.disabled = true; btn.textContent = T.sending;
-    const c = new AbortController(), dog = setTimeout(() => c.abort(), 20000), data = new FormData(form);
-    data.append('_subject', 'Mango: ' + fName.value.trim()); data.append('language', T === WORDS.sr ? 'sr' : 'en');
-    if (fContact.value.includes('@')) data.append('email', fContact.value.trim()); /* lets you press Reply */
-    try { const r = await fetch(FORM_ENDPOINT, {method: 'POST', body: data, headers: {Accept: 'application/json'}, signal: c.signal}); replyKey = r.ok ? 'sent' : 'failed'; if (r.ok) form.reset(); }
+    const c = new AbortController(), dog = setTimeout(() => c.abort(), 20000);
+    try { const r = await fetch(FORM_ENDPOINT, {method: 'POST', body: answers(), signal: c.signal}); replyKey = r.ok ? 'sent' : 'failed'; if (r.ok) form.reset(); }
     catch { replyKey = 'failed'; }
     clearTimeout(dog); btn.disabled = false; btn.textContent = T.fSend;
   }
