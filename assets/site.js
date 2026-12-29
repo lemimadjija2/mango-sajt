@@ -208,11 +208,12 @@ rm.addEventListener('change', rmText);
 /* ---------- form ---------- */
 const form = $('#form'), fName = $('#f-name'), fContact = $('#f-contact');
 $$('[data-call]').forEach(a => a.addEventListener('click', () => { $('#f-call').checked = true; }));
+const EMAIL = /^[\w!#$%&'*+\/=?^`{|}~-]+(\.[\w!#$%&'*+\/=?^`{|}~-]+)*@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/i;
 const problem = f => {
   const v = f.value.trim();
   if (f === fName) return v ? '' : 'eName';
   if (!v) return 'eContact';
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) || (/^[+\d\s()\/.\-]+$/.test(v) && v.replace(/\D/g, '').length >= 6) ? '' : 'eContactBad';
+  return EMAIL.test(v) ? '' : 'eContactBad';
 };
 const check = f => { const k = problem(f), e = $('#' + f.getAttribute('aria-describedby')); e.dataset.key = k; e.textContent = k ? T[k] : ''; f.setAttribute('aria-invalid', !!k); return !k; };
 [fName, fContact].forEach(f => { f.addEventListener('blur', () => { if (f.value.trim()) check(f); }); f.addEventListener('input', () => { if (f.getAttribute('aria-invalid') === 'true') check(f); }); });
