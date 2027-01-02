@@ -5,6 +5,7 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const smooth = (p, a, b) => { const t = clamp((p - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const ROOT = new URL(document.documentElement.dataset.root, location.href).href, PAGE = document.documentElement.dataset.page;
+const ARRIVED = {url: location.href, at: Date.now()}; /* kept because the language switch drops the ad labels from the address */
 
 /* full addresses, so pictures further down still load after the language switch changes the page address */
 $$('img[loading=lazy]').forEach(i => i.setAttribute('src', i.src)); $('link[rel=icon]').href = ROOT + 'assets/mark.svg';
@@ -206,9 +207,11 @@ hold.addEventListener('click', e => { if (e.detail === 0) startHold(); }); /* sc
 const rmText = () => { if (rm.matches) held.textContent = T.held; else if (!complete) held.textContent = ''; drawViz(); };
 rm.addEventListener('change', rmText);
 
-/* ---------- cookies: Meta Pixel loads only after the visitor agrees; the choice is asked again after a year ---------- */
+/* ---------- cookies: Meta Pixel loads only after the visitor agrees; the choice is asked again after a year,
+   or when CK_VERSION changes. Raise it whenever the banner starts to cover something new ---------- */
+const CK_VERSION = '2';
 const PIXEL = '1258225453195263', ck = $('#ck'), ckOpen = $('#ck-open');
-let consent = null; try { const [v, t] = (localStorage.getItem('mango-consent') || '').split('|'); if (Date.now() - t < 31536e6) consent = v; } catch {}
+let consent = null; try { const [v, t, ver] = (localStorage.getItem('mango-consent') || '').split('|'); if (ver === CK_VERSION && Date.now() - t < 31536e6) consent = v; } catch {}
 function startPixel(){
   if (window.fbq) return fbq('consent', 'grant');
   const n = window.fbq = window._fbq = function(){ n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
@@ -222,7 +225,7 @@ function stopPixel(){
 }
 const askConsent = () => { ck.hidden = false; ck.focus({preventScroll: true}); };
 $$('[data-ck]').forEach(b => b.addEventListener('click', () => {
-  consent = b.dataset.ck; ck.hidden = true; try { localStorage.setItem('mango-consent', consent + '|' + Date.now()); } catch {}
+  consent = b.dataset.ck; ck.hidden = true; try { localStorage.setItem('mango-consent', [consent, Date.now(), CK_VERSION].join('|')); } catch {}
   consent === 'yes' ? startPixel() : stopPixel();
 }));
 ckOpen.addEventListener('click', askConsent);
@@ -243,14 +246,32 @@ const check = f => { const k = problem(f), e = $('#' + f.getAttribute('aria-desc
 [fName, fContact].forEach(f => { f.addEventListener('blur', () => { if (f.value.trim()) check(f); }); f.addEventListener('input', () => { if (f.getAttribute('aria-invalid') === 'true') check(f); }); });
 /* every answer, one column each and always present; the choices are in Serbian whichever language the visitor used */
 const answers = () => {
-  const d = new FormData(form), sr = WORDS.sr;
-  return new URLSearchParams({
+  const d = new FormData(form), sr = WORDS.sr, name = d.get('name').trim(), [first, ...last] = name.split(/\s+/);
+  return {
     date: new Date().toLocaleString('sv-SE', {timeZone: 'Europe/Belgrade'}),
-    name: d.get('name').trim(), contact: d.get('contact').trim(),
+    name, contact: d.get('contact').trim(),
     need: $$('input[name=need]:checked', form).map(i => sr[i.nextElementSibling.dataset.i]).join(', '),
-    call: d.has('call') ? 'Da' : 'Ne', message: d.get('message').trim(), language: T === sr ? 'sr' : 'en'
-  });
+    call: d.has('call') ? 'Da' : 'Ne', message: d.get('message').trim(), language: T === sr ? 'sr' : 'en',
+    first_name: first, last_name: last.join(' ')
+  };
 };
+/* what Meta's Conversions API needs. Anything that identifies the visitor stays empty unless they accepted the banner,
+   so in Make only rows with consent = Da may go on to Meta */
+const cookie = n => document.cookie.match('(?:^|; )' + n + '=([^;]*)')?.[1] || '';
+async function metaData(id){
+  const yes = consent === 'yes', page = new URL(ARRIVED.url), q = page.searchParams, click = yes ? q.get('fbclid') || '' : '';
+  const labels = Object.fromEntries(['source', 'medium', 'campaign', 'content', 'term', 'id'].map(k => ['utm_' + k, q.get('utm_' + k) || '']));
+  page.hash = ''; if (!yes) page.search = '';
+  /* Cloudflare tells the visitor their own IP address and country; the form never waits for it longer than 2 seconds */
+  const net = yes ? await Promise.race([fetch('/cdn-cgi/trace').then(r => r.ok ? r.text() : '').catch(() => ''), new Promise(r => setTimeout(r, 2000, ''))]) : '';
+  const trace = k => net.match(new RegExp('^' + k + '=(.*)$', 'm'))?.[1] || '';
+  return {
+    consent: yes ? 'Da' : 'Ne', event_name: 'Lead', event_id: id, event_time: Math.floor(Date.now() / 1000), action_source: 'website', event_source_url: page.href,
+    client_ip_address: trace('ip'), client_user_agent: yes ? navigator.userAgent : '', country: trace('loc').toLowerCase(),
+    fbp: yes ? cookie('_fbp') : '', fbc: yes ? cookie('_fbc') || (click && `fb.1.${ARRIVED.at}.${click}`) : '', fbclid: click,
+    referrer: document.referrer, ...labels
+  };
+}
 form.addEventListener('submit', async e => {
   e.preventDefault();
   const wrong = [fName, fContact].filter(f => !check(f)); if (wrong.length) { reply.hidden = true; replyKey = null; return wrong[0].focus(); }
@@ -259,7 +280,12 @@ form.addEventListener('submit', async e => {
   else {
     const btn = $('button[type=submit]', form); btn.disabled = true; btn.textContent = T.sending;
     const c = new AbortController(), dog = setTimeout(() => c.abort(), 20000);
-    try { const r = await fetch(FORM_ENDPOINT, {method: 'POST', body: answers(), signal: c.signal}); replyKey = r.ok ? 'sent' : 'failed'; if (r.ok) { form.reset(); if (consent === 'yes') window.fbq?.('track', 'Lead'); } }
+    /* the pixel and the Conversions API share this id, so Meta counts the two as one lead */
+    const id = crypto.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2), body = answers();
+    try {
+      const r = await fetch(FORM_ENDPOINT, {method: 'POST', body: new URLSearchParams({...body, ...await metaData(id)}), signal: c.signal}); replyKey = r.ok ? 'sent' : 'failed';
+      if (r.ok) { form.reset(); if (consent === 'yes') window.fbq?.('track', 'Lead', {}, {eventID: id}); }
+    }
     catch { replyKey = 'failed'; }
     clearTimeout(dog); btn.disabled = false; btn.textContent = T.fSend;
   }
