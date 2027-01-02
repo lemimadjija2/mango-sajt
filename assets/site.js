@@ -235,7 +235,7 @@ form.addEventListener('submit', async e => {
   else {
     const btn = $('button[type=submit]', form); btn.disabled = true; btn.textContent = T.sending;
     const c = new AbortController(), dog = setTimeout(() => c.abort(), 20000);
-    try { const r = await fetch(FORM_ENDPOINT, {method: 'POST', body: answers(), signal: c.signal}); replyKey = r.ok ? 'sent' : 'failed'; if (r.ok) form.reset(); }
+    try { const r = await fetch(FORM_ENDPOINT, {method: 'POST', body: answers(), signal: c.signal}); replyKey = r.ok ? 'sent' : 'failed'; if (r.ok) { form.reset(); window.fbq?.('track', 'Lead'); } }
     catch { replyKey = 'failed'; }
     clearTimeout(dog); btn.disabled = false; btn.textContent = T.fSend;
   }
