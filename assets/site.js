@@ -33,6 +33,7 @@ function setLang(l, save){
   $$('[data-ia]').forEach(e => e.setAttribute('aria-label', T[e.dataset.ia]));
   $$('[data-ip]').forEach(e => { e.placeholder = T[e.dataset.ip]; });
   $$('[data-ialt]').forEach(e => { e.alt = T[e.dataset.ialt]; });
+  $$('[data-privacy]').forEach(a => { a.href = ROOT + (l === 'en' ? 'en/privacy/' : 'privatnost/'); });
   $$('.lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === l));
   if (held.textContent) held.textContent = T.held;
   if (replyKey) reply.textContent = T[replyKey];
@@ -205,6 +206,29 @@ hold.addEventListener('click', e => { if (e.detail === 0) startHold(); }); /* sc
 const rmText = () => { if (rm.matches) held.textContent = T.held; else if (!complete) held.textContent = ''; drawViz(); };
 rm.addEventListener('change', rmText);
 
+/* ---------- cookies: Meta Pixel loads only after the visitor agrees; the choice is asked again after a year ---------- */
+const PIXEL = '1258225453195263', ck = $('#ck'), ckOpen = $('#ck-open');
+let consent = null; try { const [v, t] = (localStorage.getItem('mango-consent') || '').split('|'); if (Date.now() - t < 31536e6) consent = v; } catch {}
+function startPixel(){
+  if (window.fbq) return fbq('consent', 'grant');
+  const n = window.fbq = window._fbq = function(){ n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+  n.push = n; n.loaded = true; n.version = '2.0'; n.queue = []; n.disablePushState = true; /* switching the language is not a new visit */
+  const s = document.createElement('script'); s.async = true; s.src = 'https://connect.facebook.net/en_US/fbevents.js'; document.head.append(s);
+  fbq('init', PIXEL); fbq('track', 'PageView');
+}
+function stopPixel(){
+  if (window.fbq) fbq('consent', 'revoke');
+  for (const n of ['_fbp', '_fbc']) for (const d of ['', ';domain=' + location.hostname]) document.cookie = n + '=;path=/;max-age=0' + d;
+}
+const askConsent = () => { ck.hidden = false; ck.focus({preventScroll: true}); };
+$$('[data-ck]').forEach(b => b.addEventListener('click', () => {
+  consent = b.dataset.ck; ck.hidden = true; try { localStorage.setItem('mango-consent', consent + '|' + Date.now()); } catch {}
+  consent === 'yes' ? startPixel() : stopPixel();
+}));
+ckOpen.addEventListener('click', askConsent);
+if (consent === 'yes') startPixel(); else if (consent !== 'no') ck.hidden = false;
+if (location.hash === '#cookies') askConsent(); /* the privacy page links here */
+
 /* ---------- form ---------- */
 const form = $('#form'), fName = $('#f-name'), fContact = $('#f-contact');
 $$('[data-call]').forEach(a => a.addEventListener('click', () => { $('#f-call').checked = true; }));
@@ -235,7 +259,7 @@ form.addEventListener('submit', async e => {
   else {
     const btn = $('button[type=submit]', form); btn.disabled = true; btn.textContent = T.sending;
     const c = new AbortController(), dog = setTimeout(() => c.abort(), 20000);
-    try { const r = await fetch(FORM_ENDPOINT, {method: 'POST', body: answers(), signal: c.signal}); replyKey = r.ok ? 'sent' : 'failed'; if (r.ok) { form.reset(); window.fbq?.('track', 'Lead'); } }
+    try { const r = await fetch(FORM_ENDPOINT, {method: 'POST', body: answers(), signal: c.signal}); replyKey = r.ok ? 'sent' : 'failed'; if (r.ok) { form.reset(); if (consent === 'yes') window.fbq?.('track', 'Lead'); } }
     catch { replyKey = 'failed'; }
     clearTimeout(dog); btn.disabled = false; btn.textContent = T.fSend;
   }

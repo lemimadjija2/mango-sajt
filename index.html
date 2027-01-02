@@ -47,23 +47,8 @@
   M.apply = () => { const s = M.lite || M.still.some(q => matchMedia(q).matches); h.classList.toggle('still-on', s); return s; }; M.apply();
 })(document.documentElement);
 </script>
-<!-- Meta Pixel: PageView on arrival; Lead is sent from site.js once the form has gone through -->
-<script>
-!function(f,b,e,v,n,t,s)
-{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];
-s.parentNode.insertBefore(t,s)}(window, document,'script',
-'https://connect.facebook.net/en_US/fbevents.js');
-fbq.disablePushState = true; /* switching the language is not a new visit */
-fbq('init', '1258225453195263');
-fbq('track', 'PageView');
-</script>
 </head>
 <body>
-<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=1258225453195263&amp;ev=PageView&amp;noscript=1"></noscript>
 <a class="skip" href="#main" data-i="skip">Pređi na sadržaj</a>
 
 <!-- The logo, drawn once as vector layers and reused -->
@@ -234,8 +219,15 @@ fbq('track', 'PageView');
 
 <footer>
   <div class="f-brand"><svg aria-hidden="true"><use href="#mark"/></svg><div><span class="word">MANGO</span><small>CREATIVE &amp; DIGITAL</small></div></div>
+  <div class="f-links"><a href="privatnost/" data-privacy data-i="privacy">Politika privatnosti</a><button type="button" id="ck-open" data-i="ckSet">Podešavanja kolačića</button></div>
   <p class="f-note">© 2026 Mango Creative &amp; Digital</p>
 </footer>
+
+<!-- Shown by site.js until the visitor chooses. Meta Pixel loads only after a yes -->
+<div class="ck" id="ck" role="region" aria-label="Saglasnost za kolačiće" data-ia="ckLabel" tabindex="-1" hidden>
+  <p><span data-i="ckText">Koristimo Meta Pixel da izmerimo koliko poseta i upita donose naši oglasi. Uključujemo ga samo ako pristanete.</span> <a href="privatnost/" data-privacy data-i="privacy">Politika privatnosti</a></p>
+  <div class="ck-acts"><button class="btn ghost" type="button" data-ck="no" data-i="ckNo">Odbijam</button><button class="btn ghost" type="button" data-ck="yes" data-i="ckYes">Prihvatam</button></div>
+</div>
 
 <script src="assets/i18n.js"></script>
 <script src="assets/frames/frames.js"></script>

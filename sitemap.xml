@@ -2,16 +2,30 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://designedbymango.com/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2027-01-02</lastmod>
     <xhtml:link rel="alternate" hreflang="sr" href="https://designedbymango.com/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://designedbymango.com/en/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://designedbymango.com/"/>
   </url>
   <url>
     <loc>https://designedbymango.com/en/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2027-01-02</lastmod>
     <xhtml:link rel="alternate" hreflang="sr" href="https://designedbymango.com/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://designedbymango.com/en/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://designedbymango.com/"/>
+  </url>
+  <url>
+    <loc>https://designedbymango.com/privatnost/</loc>
+    <lastmod>2027-01-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="sr" href="https://designedbymango.com/privatnost/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://designedbymango.com/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://designedbymango.com/privatnost/"/>
+  </url>
+  <url>
+    <loc>https://designedbymango.com/en/privacy/</loc>
+    <lastmod>2027-01-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="sr" href="https://designedbymango.com/privatnost/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://designedbymango.com/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://designedbymango.com/privatnost/"/>
   </url>
 </urlset>
